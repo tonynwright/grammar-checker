@@ -118,6 +118,49 @@
         var PAST_PARTICIPLES = ['been', 'done', 'seen', 'gone', 'taken', 'given', 'made', 'found', 'said', 'told', 'written', 'read', 'heard', 'left', 'felt', 'kept', 'held', 'brought', 'thought', 'bought', 'taught', 'caught', 'fought', 'sought', 'built', 'sent', 'spent', 'lent', 'meant', 'learned', 'burnt', 'dreamt', 'dealt', 'felt', 'kept', 'left', 'lost', 'meant', 'met', 'paid', 'sold', 'told', 'understood', 'won', 'worn', 'written', 'broken', 'chosen', 'driven', 'eaten', 'fallen', 'forgotten', 'frozen', 'hidden', 'ridden', 'risen', 'shaken', 'spoken', 'stolen', 'swum', 'thrown', 'woken'];
         var ADJECTIVES = ['good', 'bad', 'big', 'small', 'great', 'large', 'little', 'new', 'old', 'young', 'right', 'wrong', 'high', 'low', 'long', 'short', 'hot', 'cold', 'happy', 'sad', 'beautiful', 'ugly', 'easy', 'hard', 'fast', 'slow', 'clean', 'dirty', 'rich', 'poor', 'strong', 'weak', 'heavy', 'light', 'dark', 'bright', 'deep', 'shallow', 'wide', 'narrow', 'thick', 'thin', 'full', 'empty', 'green', 'red', 'blue', 'yellow', 'black', 'white'];
 
+        // Pre-compiled regex patterns for contractions (performance optimization)
+        var CONTRACTION_PATTERNS = {};
+        var contractionMap = {
+            'cant': "can't", 'wont': "won't", 'dont': "don't",
+            'doesnt': "doesn't", 'didnt': "didn't", 'isnt': "isn't",
+            'arent': "aren't", 'wasnt': "wasn't", 'werent': "weren't",
+            'havent': "haven't", 'hasnt': "hasn't", 'hadnt': "hadn't",
+            'wouldnt': "wouldn't", 'couldnt': "couldn't", 'shouldnt': "shouldn't",
+            'ive': "I've", 'youve': "you've", 'weve': "we've", 'theyve': "they've"
+        };
+        for (var wrong in contractionMap) {
+            CONTRACTION_PATTERNS[wrong] = {
+                regex: new RegExp('\\b' + wrong + '\\b', 'gi'),
+                suggestion: contractionMap[wrong]
+            };
+        }
+
+        // Pre-compiled regex patterns for misspellings (performance optimization)
+        var MISSPELLING_PATTERNS = {};
+        var misspellingMap = {
+            'alot': 'a lot', 'recieve': 'receive', 'wierd': 'weird',
+            'occured': 'occurred', 'seperate': 'separate', 'definately': 'definitely',
+            'goverment': 'government', 'enviroment': 'environment', 'tommorow': 'tomorrow',
+            'untill': 'until', 'begining': 'beginning', 'occassion': 'occasion',
+            'accomodate': 'accommodate', 'adress': 'address', 'arguement': 'argument',
+            'beleive': 'believe', 'calender': 'calendar', 'collegue': 'colleague',
+            'commitee': 'committee', 'concious': 'conscious', 'explaination': 'explanation',
+            'fourty': 'forty', 'grammer': 'grammar', 'harrass': 'harass',
+            'inoculate': 'inoculate', 'liason': 'liaison', 'maintainance': 'maintenance',
+            'millenium': 'millennium', 'miniscule': 'minuscule', 'mispell': 'misspell',
+            'noticable': 'noticeable', 'occassionally': 'occasionally', 'perseverance': 'perseverance',
+            'posession': 'possession', 'prefered': 'preferred', 'priviledge': 'privilege',
+            'pronounciation': 'pronunciation', 'reccommend': 'recommend', 'referance': 'reference',
+            'relevent': 'relevant', 'rythm': 'rhythm', 'succesful': 'successful',
+            'supercede': 'supersede', 'tendancy': 'tendency', 'truely': 'truly'
+        };
+        for (var wrong in misspellingMap) {
+            MISSPELLING_PATTERNS[wrong] = {
+                regex: new RegExp('\\b' + wrong + '\\b', 'gi'),
+                suggestion: misspellingMap[wrong]
+            };
+        }
+
         function init() {
             document.getElementById('check-btn').onclick = checkNow;
             document.getElementById('clear-btn').onclick = clearText;
@@ -168,24 +211,16 @@
                 });
             }
 
-            // 2. CONTRACTION CHECKS
-            var contractions = {
-                'cant': "can't", 'wont': "won't", 'dont': "don't",
-                'doesnt': "doesn't", 'didnt': "didn't", 'isnt': "isn't",
-                'arent': "aren't", 'wasnt': "wasn't", 'werent': "weren't",
-                'havent': "haven't", 'hasnt': "hasn't", 'hadnt': "hadn't",
-                'wouldnt': "wouldn't", 'couldnt': "couldn't", 'shouldnt': "shouldn't",
-                'ive': "I've", 'youve': "you've", 'weve': "we've", 'theyve': "they've"
-            };
-            
-            for (var wrong in contractions) {
-                var regex = new RegExp('\\b' + wrong + '\\b', 'gi');
-                while ((match = regex.exec(text)) !== null) {
+            // 2. CONTRACTION CHECKS (using pre-compiled regex patterns)
+            for (var wrong in CONTRACTION_PATTERNS) {
+                var pattern = CONTRACTION_PATTERNS[wrong];
+                pattern.regex.lastIndex = 0; // Reset regex state
+                while ((match = pattern.regex.exec(text)) !== null) {
                     errors.push({
                         index: match.index,
                         length: match[0].length,
                         original: match[0],
-                        suggestion: contractions[wrong],
+                        suggestion: pattern.suggestion,
                         reason: "Missing apostrophe in contraction",
                         type: 'spelling',
                         severity: 'error'
@@ -193,33 +228,16 @@
                 }
             }
 
-            // 3. COMMON MISSPELLINGS
-            var misspellings = {
-                'alot': 'a lot', 'recieve': 'receive', 'wierd': 'weird',
-                'occured': 'occurred', 'seperate': 'separate', 'definately': 'definitely',
-                'goverment': 'government', 'enviroment': 'environment', 'tommorow': 'tomorrow',
-                'untill': 'until', 'begining': 'beginning', 'occassion': 'occasion',
-                'accomodate': 'accommodate', 'adress': 'address', 'arguement': 'argument',
-                'beleive': 'believe', 'calender': 'calendar', 'collegue': 'colleague',
-                'commitee': 'committee', 'concious': 'conscious', 'explaination': 'explanation',
-                'fourty': 'forty', 'grammer': 'grammar', 'harrass': 'harass',
-                'inoculate': 'inoculate', 'liason': 'liaison', 'maintainance': 'maintenance',
-                'millenium': 'millennium', 'miniscule': 'minuscule', 'mispell': 'misspell',
-                'noticable': 'noticeable', 'occassionally': 'occasionally', 'perseverance': 'perseverance',
-                'posession': 'possession', 'prefered': 'preferred', 'priviledge': 'privilege',
-                'pronounciation': 'pronunciation', 'reccommend': 'recommend', 'referance': 'reference',
-                'relevent': 'relevant', 'rythm': 'rhythm', 'succesful': 'successful',
-                'supercede': 'supersede', 'tendancy': 'tendency', 'truely': 'truly'
-            };
-            
-            for (var wrong in misspellings) {
-                var regex = new RegExp('\\b' + wrong + '\\b', 'gi');
-                while ((match = regex.exec(text)) !== null) {
+            // 3. COMMON MISSPELLINGS (using pre-compiled regex patterns)
+            for (var wrong in MISSPELLING_PATTERNS) {
+                var pattern = MISSPELLING_PATTERNS[wrong];
+                pattern.regex.lastIndex = 0; // Reset regex state
+                while ((match = pattern.regex.exec(text)) !== null) {
                     errors.push({
                         index: match.index,
                         length: match[0].length,
                         original: match[0],
-                        suggestion: misspellings[wrong],
+                        suggestion: pattern.suggestion,
                         reason: "Common spelling error",
                         type: 'spelling',
                         severity: 'error'
